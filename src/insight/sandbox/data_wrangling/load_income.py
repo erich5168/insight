@@ -76,7 +76,7 @@ def load_income_statement(file_name) -> pd.DataFrame:
 # (Slow) Find value looping column name
 def find_value(df, key) -> float:
     # Each name in METRIC_MAP under this `key`
-    for name in METRIC_MAP[key]:
+    for name in COL_MAP[key]:
         # If name is in column
         if name in df.index:
             # Return value as float
@@ -168,6 +168,17 @@ except Exception as e:
 extract_financial_metic(df)
 
 
+
+
+def validate_math(key, calc, raw_data) -> bool:
+    if calc == raw_data:
+        print(f"{key} calculation validated")
+        return True
+    else:
+        print(f"{key} calculation does not match. Calculated {calc} and raw data {raw_data} does not match.")
+        return False
+
+
 # 1.A. Revenue Growth Rate: YoY: comparen same quater in previous year
 
 # 1.B. Operating Leverage
@@ -176,10 +187,53 @@ extract_financial_metic(df)
 # 2. Profitability & Margin
 
 # 2.a. Grossprofit Margin
-
+def grossprofit_margin():
+    # Get value from df
+    # Formula Gross Profit / Revenue
+    total_revenue = find_value_index(df, 'total_revenue')
+    total_operating_costs = find_value_index(df, 'total_opt_cost')
+    gross_profit = find_value_index(df, 'gross_profit')
+    gp_percentage = find_value_index(df, 'gross_profit', 'actual_percent') # But 
+    
+    print(f"Total Revenue = {total_revenue}")
+    print(f"Total Operating Costs = {total_operating_costs}")
+    print(f"Gross Profit Percentage  = {gp_percentage}")
+    
+    calc_gp = total_revenue - total_operating_costs
+    calc_gp_percent = calc_gp / total_revenue
+    
+    # Validating calculated percentage matches raw data
+    if validate_math(calc_gp, gross_profit):
+        print(f"Gross profit from raw data is {calc_gp}, this matches the calculated GP percentage {gross_profit}")
+        print(f"Raw Data Gross profit percentage = {gp_percentage}, Calculate GP percentage = {calc_gp_percent} ")
+    else:
+        print(f"There is a miscalculation on your table")
+    
+    # == return ==
+    # Do I return a Tuple {amount , percentage} or just the amoutn or percentage
 
 # 2.b. Operating Profit Margin
-
+def operating_profit_margin():
+    
+    # Formula: (Revenue - ( Operating Costs + Operatring Expense )) / Revenue
+    revenue = find_value_index(df, 'total_revenue')
+    opt_cost = find_value_index(df, 'total_opt_cost')
+    opt_expense = find_value_index(df, 'total_opt_exp')
+    print(f"Operating Cost = {opt_cost}, Operating Expense = {opt_expense}")
+    
+    opt_income = find_value_index(df, 'opt_income')
+    opt_income_percent = find_value_index(df, 'opt_income', 'actual_percent')
+    
+    calc_opt_income = revenue - ( opt_cost + opt_expense )
+    calc_opt_profit_margin = calc_opt_income / revenue
+    print(f"Calculated operating profit margin = {calc_opt_profit_margin}")
+    
+    if validate_math('opt_income' ,calc_opt_income, opt_income) and validate_math('opt_income_percent', calc_opt_profit_margin, opt_income_percent):
+        print(f"Operating Income = {opt_income}, Operating Income % = {opt_income_percent}")
+    
 # 2.c. Net Profit Margin
 
 # 2.d. EBITDA
+
+# grossprofit_margin()
+operating_profit_margin()
