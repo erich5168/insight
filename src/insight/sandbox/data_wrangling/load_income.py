@@ -16,19 +16,25 @@ FILE_BAL = DATA_FOLDER / "2024Q1_balance.xlsx"
 FILE_INC = DATA_FOLDER / "2024q1_income.xlsx"
 
 # Define Business Column Mapping : Business Key -> List of possible label
-METRIC_MAP = {
-        'total_revenue': ['Total Operating Revenue', 'Revenue', 'Net Sales'],
-        'total_opt_cost': ['Total Operating Costs', 'Operating Cost'],
-        'gross_profit':   ['Gross Profit', 'Total Gross Profit'],
-        'total_opt_exp':  ['Total Operating Expenses', 'Operating Expense'],
-        'net_income' : ['Net Income', 'Pre-tax Profit (Loss)']
-    }
+ROW_MAP = {
+    'total_revenue': ['Total Operating Revenue', 'Revenue', 'Net Sales'],
+    'total_opt_cost': ['Total Operating Costs', 'Operating Cost'],
+    'gross_profit':   ['Gross Profit', 'Total Gross Profit'],
+    'total_opt_exp':  ['Total Operating Expenses', 'Operating Expense'],
+    'net_income' : ['Net Income', 'Pre-tax Profit (Loss)'],
+    'opt_income' : ['Operating Income (Loss)', 'Operating net income (Loss)']
+}
 
-
+COL_MAP = {
+    'actual_amount': ['Actual Amount'],
+    'budget_amount': ['Budgeted Amount'],
+    'actual_percent': ['% (Actual)'],
+    'budget_percent': ['% (Budget)']
+}
 
 #-- Business Logic --#
 
-# Sanitization layer (Vectorization) - Making sure data is clean when imported. 
+# 2. Sanitization layer (Vectorization) - Making sure data is clean when imported. 
 # Make sure there are no empty spaces, $, in the numbers
 # Convert () to -(negative)
 def sanitize_financial_value(df: pd.DataFrame, col_name: str) -> pd.DataFrame:
@@ -43,16 +49,16 @@ def sanitize_financial_value(df: pd.DataFrame, col_name: str) -> pd.DataFrame:
         )
     return df
     
-
+# 1. Load raw data -> sanitize data
 def load_income_statement(file_name) -> pd.DataFrame:
     
     target_path = DATA_FOLDER / file_name
-    print(target_path)
+    # print(target_path)
     
     # 1. Check: Does the file actually exist?
     if not target_path.exists(): 
         raise FileNotFoundError(f"Critical Error: Could not find {file_name} at {target_path}")
-    print(f"Found file :{target_path}")
+    # print(f"Found file :{target_path}")
     
     # 2. Load faile to DataFrame obj
     df = pd.read_excel(
@@ -66,7 +72,7 @@ def load_income_statement(file_name) -> pd.DataFrame:
     sanitize_financial_value(df, "Budgeted Amount")
     
     return df
-
+# 3. From the clean DF find value
 # (Slow) Find value looping column name
 def find_value(df, key) -> float:
     # Each name in METRIC_MAP under this `key`
@@ -80,26 +86,30 @@ def find_value(df, key) -> float:
     print(f"Table does not contain the name in {key}")
     return 0.0
 
-
+# 3. From the clean DF find value
 # (Fast) Find value through Pandas' Set Logic (Vectorized Index Intersection)
-def find_value_index(df: pd.DataFrame, key: str) -> float:
+def find_value_index(df: pd.DataFrame, row_key: str, col_key="actual_amount") -> float:
     # print(f"The key: {key}") : total_revenue
     
     df_copy = df.copy()
     
-    aliases = METRIC_MAP.get(key,[])
+    # Get all Column Names
+    col_aliases = COL_MAP.get(col_key, [])
+    col = df_copy.columns.intersection(col_aliases)
+    
+    # Get all possible Row Names
+    row_aliases = ROW_MAP.get(row_key,[])
     #print(f"LOG: Print what aliases contain{aliases}") 
     # : ['Total Operating Revenue', 'Revenue', 'Net Sales']
-    
-    common = df_copy.index.intersection(aliases)
+    row = df_copy.index.intersection(row_aliases)
     # This is significantly faster than loops
     #print(f"LOG: Print what is common: {common}") 
     # : Index(['Total Operating Revenue'], dtype='str', name='English Description')
     
-    if not common.empty:
-        return float(df_copy.loc[common[0], "Actual Amount"])
+    if not row.empty and not col.empty:
+        return float(df_copy.loc[row[0], col[0]])
     
-    print(f"Table does not contain the name in {key}")
+    print(f"Table does not contain the name in {row_key}")
     return 0.0
 
 #============= Extract ===========#
@@ -121,9 +131,9 @@ def find_value_index(df: pd.DataFrame, key: str) -> float:
 # Cash + Cash Equivalents / 
 # ( Quarter Operating Expenses / 3)
 
-# 1. Init global variable
+# A. Init global variable
 metrics = {}
-
+# A.1 Load value into `metrics` global variable
 def extract_financial_metic(df):
     
     # 1. Converty the entire column to numeric
@@ -147,13 +157,14 @@ def extract_financial_metic(df):
 try:
     df = load_income_statement("2024q1_income.xlsx")
         # Basic validation before accessing numbers
-    print(df.head(10))      # Check: Does the top look like a clean table
+        # print(df.head(10))      # Check: Does the top look like a clean table
         # print(df.tail(10))
         #print(df.dtypes)        # Check: Actual Ammount now a number/float instead of an object
         #print(df.isna().sum())  # Are there any Nans    
 except Exception as e:
     print(e)
     
+# Extract all necessary values into a KV pair
 extract_financial_metic(df)
 
 
