@@ -1,4 +1,5 @@
 import pandas as pd
+import numpy as np
 from pathlib import Path
 from insight.utils.paths import get_project_root
 
@@ -88,7 +89,7 @@ def find_value(df, key) -> float:
 
 # 3. From the clean DF find value
 # (Fast) Find value through Pandas' Set Logic (Vectorized Index Intersection)
-def find_value_index(df: pd.DataFrame, row_key: str, col_key="actual_amount") -> float:
+def find_value_index(df: pd.DataFrame, row_key: str, col_key: str) -> float:
     # print(f"The key: {key}") : total_revenue
     
     df_copy = df.copy()
@@ -131,26 +132,6 @@ def find_value_index(df: pd.DataFrame, row_key: str, col_key="actual_amount") ->
 # Cash + Cash Equivalents / 
 # ( Quarter Operating Expenses / 3)
 
-# A. Init global variable
-metrics = {}
-# A.1 Load value into `metrics` global variable
-def extract_financial_metic(df):
-    
-    # 1. Converty the entire column to numeric
-    #df["Actual Amount"] = pd.to_numeric(df["Actual Amount"], errors='coerce')
-    
-    # 2. Extract & simple math
-    metrics['total_revenue'] = find_value_index(df, 'total_revenue')
-    metrics['total_opt_cost'] = find_value_index(df, 'total_opt_cost')
-    metrics['gross_porofit'] = find_value_index(df, 'gross_profit')
-    metrics['total_opt_expense'] = find_value_index(df, 'total_opt_exp')
-    metrics['opt_income'] = metrics['gross_porofit'] - metrics['total_opt_expense']
-    metrics['net_income'] = find_value_index(df, 'net_income')
-    metrics['net_profit_margin'] = metrics['net_income'] / metrics['total_revenue']
-    
-    # metrics = {k: float(v) for k, v in metrics.items()}
-    print(f"Extract_metric: {metrics}")
-
 
 
 # --- Execution ----
@@ -164,20 +145,51 @@ try:
 except Exception as e:
     print(e)
     
-# Extract all necessary values into a KV pair
-extract_financial_metic(df)
-
-
+# --- Utility ---    
+def safe_extract(df: pd.DataFrame, metric_name, col_key="actual_amount"):
+    val = find_value_index(df, metric_name, col_key)
+    if pd.isna(val) or val == 0:
+        raise ValueError(f"Missing or Zero value for critical metric: {metric_name}")
+    
+    return val
 
 
 def validate_math(key, calc, raw_data) -> bool:
-    if calc == raw_data:
+    is_valid = np.isclose(calc, raw_data, atol=1e-3)
+    if is_valid:
         print(f"{key} calculation validated")
         return True
     else:
         print(f"{key} calculation does not match. Calculated {calc} and raw data {raw_data} does not match.")
         return False
 
+# --- Object Class? ---
+
+# A. Init global variable
+metrics = {}
+# A.1 Load value into `metrics` global variable
+def extract_financial_metic(df):
+    
+    # 1. Converty the entire column to numeric
+    #df["Actual Amount"] = pd.to_numeric(df["Actual Amount"], errors='coerce')
+    
+    # 2. Extract & simple math
+    metrics['total_revenue'] = safe_extract(df, 'total_revenue')
+    metrics['total_opt_cost'] = safe_extract(df, 'total_opt_cost')
+    metrics['gross_porofit'] = safe_extract(df, 'gross_profit')
+    metrics['total_opt_expense'] = safe_extract(df, 'total_opt_exp')
+    metrics['opt_income'] = metrics['gross_porofit'] - metrics['total_opt_expense']
+    metrics['net_income'] = safe_extract(df, 'net_income')
+    metrics['net_profit_margin'] = metrics['net_income'] / metrics['total_revenue']
+    
+    # metrics = {k: float(v) for k, v in metrics.items()}
+    print(f"Extract_metric: {metrics}")
+
+# Extract all necessary values into a KV pair
+extract_financial_metic(df)
+
+
+# --- Metrics ---
 
 # 1.A. Revenue Growth Rate: YoY: comparen same quater in previous year
 
@@ -190,10 +202,10 @@ def validate_math(key, calc, raw_data) -> bool:
 def grossprofit_margin():
     # Get value from df
     # Formula Gross Profit / Revenue
-    total_revenue = find_value_index(df, 'total_revenue')
-    total_operating_costs = find_value_index(df, 'total_opt_cost')
-    gross_profit = find_value_index(df, 'gross_profit')
-    gp_percentage = find_value_index(df, 'gross_profit', 'actual_percent') # But 
+    total_revenue = safe_extract(df, 'total_revenue')
+    total_operating_costs = safe_extract(df, 'total_opt_cost')
+    gross_profit = safe_extract(df, 'gross_profit')
+    gp_percentage = safe_extract(df, 'gross_profit', 'actual_percent') # But 
     
     print(f"Total Revenue = {total_revenue}")
     print(f"Total Operating Costs = {total_operating_costs}")
@@ -216,13 +228,13 @@ def grossprofit_margin():
 def operating_profit_margin():
     
     # Formula: (Revenue - ( Operating Costs + Operatring Expense )) / Revenue
-    revenue = find_value_index(df, 'total_revenue')
-    opt_cost = find_value_index(df, 'total_opt_cost')
-    opt_expense = find_value_index(df, 'total_opt_exp')
+    revenue = safe_extract(df, 'total_revenue')
+    opt_cost = safe_extract(df,'total_opt_cost')
+    opt_expense = safe_extract(df,'total_opt_exp')
     print(f"Operating Cost = {opt_cost}, Operating Expense = {opt_expense}")
     
-    opt_income = find_value_index(df, 'opt_income')
-    opt_income_percent = find_value_index(df, 'opt_income', 'actual_percent')
+    opt_income = safe_extract(df,'opt_income')
+    opt_income_percent = safe_extract(df, 'opt_income', 'actual_percent')
     
     calc_opt_income = revenue - ( opt_cost + opt_expense )
     calc_opt_profit_margin = calc_opt_income / revenue
