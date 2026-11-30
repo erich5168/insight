@@ -19,9 +19,9 @@ FILE_INC = DATA_FOLDER / "2024q1_income.xlsx"
 # Define Business Column Mapping : Business Key -> List of possible label
 ROW_MAP = {
     'total_revenue': ['Total Operating Revenue', 'Revenue', 'Net Sales'],
-    'total_opt_cost': ['Total Operating Costs', 'Operating Cost'],
+    'total_opt_costs': ['Total Operating Costs', 'Operating Cost'],
     'gross_profit':   ['Gross Profit', 'Total Gross Profit'],
-    'total_opt_exp':  ['Total Operating Expenses', 'Operating Expense'],
+    'total_opt_expense' :  ['Total Operating Expenses', 'Operating Expense'],
     'net_income' : ['Net Income', 'Pre-tax Profit (Loss)'],
     'opt_income' : ['Operating Income (Loss)', 'Operating net income (Loss)']
 }
@@ -154,13 +154,13 @@ def safe_extract(df: pd.DataFrame, metric_name, col_key="actual_amount"):
     return val
 
 
-def validate_math(key, calc, raw_data) -> bool:
-    is_valid = np.isclose(calc, raw_data, atol=1e-3)
+def validate_math(key, calc, table_number) -> bool:
+    is_valid = np.isclose(calc, table_number, atol=1e-3)
     if is_valid:
         print(f"{key} calculation validated")
         return True
     else:
-        print(f"{key} calculation does not match. Calculated {calc} and raw data {raw_data} does not match.")
+        print(f"{key} calculation does not match. Calculated {calc} and raw data {table_number} does not match.")
         return False
 
 # --- Object Class? ---
@@ -175,9 +175,9 @@ def extract_financial_metic(df):
     
     # 2. Extract & simple math
     metrics['total_revenue'] = safe_extract(df, 'total_revenue')
-    metrics['total_opt_cost'] = safe_extract(df, 'total_opt_cost')
+    metrics['total_opt_costs'] = safe_extract(df, 'total_opt_costs')
     metrics['gross_porofit'] = safe_extract(df, 'gross_profit')
-    metrics['total_opt_expense'] = safe_extract(df, 'total_opt_exp')
+    metrics['total_opt_expense'] = safe_extract(df, 'total_opt_expense')
     metrics['opt_income'] = metrics['gross_porofit'] - metrics['total_opt_expense']
     metrics['net_income'] = safe_extract(df, 'net_income')
     metrics['net_profit_margin'] = metrics['net_income'] / metrics['total_revenue']
@@ -200,24 +200,28 @@ extract_financial_metic(df)
 
 # 2.a. Grossprofit Margin
 def grossprofit_margin():
+    
+    # Required Metrics
+    required = ['total_revenue', 'total_opt_costs', 'gross_profit', 'gross_profit_percent']
+    data = {}
+    
     # Get value from df
     # Formula Gross Profit / Revenue
-    total_revenue = safe_extract(df, 'total_revenue')
-    total_operating_costs = safe_extract(df, 'total_opt_cost')
-    gross_profit = safe_extract(df, 'gross_profit')
-    gp_percentage = safe_extract(df, 'gross_profit', 'actual_percent') # But 
+    for metric in required:
+        if metric == 'gross_profit_percent':
+            data[metric] = safe_extract(df, 'gross_profit', 'actual_percent')
+        else:
+            data[metric] = safe_extract(df, metric)
     
-    print(f"Total Revenue = {total_revenue}")
-    print(f"Total Operating Costs = {total_operating_costs}")
-    print(f"Gross Profit Percentage  = {gp_percentage}")
+    calc_gp = data['total_revenue'] - data['total_opt_costs']
+    calc_gp_percent = calc_gp / data['total_revenue']
     
-    calc_gp = total_revenue - total_operating_costs
-    calc_gp_percent = calc_gp / total_revenue
+    is_valid = validate_math('gross_profit', calc_gp, data['gross_profit'])
     
     # Validating calculated percentage matches raw data
-    if validate_math(calc_gp, gross_profit):
-        print(f"Gross profit from raw data is {calc_gp}, this matches the calculated GP percentage {gross_profit}")
-        print(f"Raw Data Gross profit percentage = {gp_percentage}, Calculate GP percentage = {calc_gp_percent} ")
+    if is_valid:
+        print(f"MATCH: Gross profit from raw data is {calc_gp}, this matches the calculated GP percentage {data['gross_profit']}")
+        print(f"MATCH: Raw Data Gross profit percentage = {data['gross_profit_percent']}, Calculate GP percentage = {calc_gp_percent} ")
     else:
         print(f"There is a miscalculation on your table")
     
@@ -227,25 +231,37 @@ def grossprofit_margin():
 # 2.b. Operating Profit Margin
 def operating_profit_margin():
     
+    # Required Metrics
+    required = ['total_revenue', 'total_opt_costs', 'total_opt_expense', 'opt_income_percent']
+    data = {}
+    
+    for metric in required:
+        if metric == 'opt_income_percent':
+            data[metric] = safe_extract(df, 'opt_income', 'actual_percent')
+        else:
+            data[metric] = safe_extract(df, metric)
+        print(f"{metric} = {data[metric]}")
+    
     # Formula: (Revenue - ( Operating Costs + Operatring Expense )) / Revenue
-    revenue = safe_extract(df, 'total_revenue')
-    opt_cost = safe_extract(df,'total_opt_cost')
-    opt_expense = safe_extract(df,'total_opt_exp')
-    print(f"Operating Cost = {opt_cost}, Operating Expense = {opt_expense}")
+
+    print(f"Operating Cost = {data['total_opt_costs']}, Operating Expense = {data['total_opt_expense']}")
     
     opt_income = safe_extract(df,'opt_income')
     opt_income_percent = safe_extract(df, 'opt_income', 'actual_percent')
     
-    calc_opt_income = revenue - ( opt_cost + opt_expense )
-    calc_opt_profit_margin = calc_opt_income / revenue
+    calc_opt_income = data['total_revenue'] - ( data['total_opt_costs'] + data['total_opt_expense'] )
+    calc_opt_profit_margin = calc_opt_income / data['total_revenue']
     print(f"Calculated operating profit margin = {calc_opt_profit_margin}")
     
-    if validate_math('opt_income' ,calc_opt_income, opt_income) and validate_math('opt_income_percent', calc_opt_profit_margin, opt_income_percent):
+    is_valid_opt_income = validate_math('opt_income' ,calc_opt_income, opt_income)
+    is_valid_opt_income_percent = validate_math('opt_income_percent', calc_opt_profit_margin, opt_income_percent)
+    
+    if is_valid_opt_income and is_valid_opt_income_percent:
         print(f"Operating Income = {opt_income}, Operating Income % = {opt_income_percent}")
     
 # 2.c. Net Profit Margin
 
 # 2.d. EBITDA
 
-# grossprofit_margin()
+#grossprofit_margin()
 operating_profit_margin()
