@@ -87,31 +87,7 @@ def find_value(df, key) -> float:
     print(f"Table does not contain the name in {key}")
     return 0.0
 
-# 3. From the clean DF find value
-# (Fast) Find value through Pandas' Set Logic (Vectorized Index Intersection)
-def find_value_index(df: pd.DataFrame, row_key: str, col_key: str) -> float:
-    # print(f"The key: {key}") : total_revenue
-    
-    df_copy = df.copy()
-    
-    # Get all Column Names
-    col_aliases = COL_MAP.get(col_key, [])
-    col = df_copy.columns.intersection(col_aliases)
-    
-    # Get all possible Row Names
-    row_aliases = ROW_MAP.get(row_key,[])
-    #print(f"LOG: Print what aliases contain{aliases}") 
-    # : ['Total Operating Revenue', 'Revenue', 'Net Sales']
-    row = df_copy.index.intersection(row_aliases)
-    # This is significantly faster than loops
-    #print(f"LOG: Print what is common: {common}") 
-    # : Index(['Total Operating Revenue'], dtype='str', name='English Description')
-    
-    if not row.empty and not col.empty:
-        return float(df_copy.loc[row[0], col[0]])
-    
-    print(f"Table does not contain the name in {row_key}")
-    return 0.0
+
 
 #============= Extract ===========#
 # 2. Leverage & Solvency
@@ -144,14 +120,49 @@ try:
         #print(df.isna().sum())  # Are there any Nans    
 except Exception as e:
     print(e)
+
+# 3. From the clean DF find value
+# (Fast) Find value through Pandas' Set Logic (Vectorized Index Intersection)
+def safe_extract(df: pd.DataFrame, row_metric_key: str, col_key = "actual_amount") -> float:
+    # print(f"The key: {key}") : total_revenue
     
-# --- Utility ---    
-def safe_extract(df: pd.DataFrame, metric_name, col_key="actual_amount"):
-    val = find_value_index(df, metric_name, col_key)
+    df_copy = df.copy()
+    
+    # Get all Column Names
+    col_aliases = COL_MAP.get(col_key, [])
+    col = df_copy.columns.intersection(col_aliases)
+    
+    # Get all possible Row Names
+    row_aliases = ROW_MAP.get(row_metric_key,[])
+    #print(f"LOG: Print what aliases contain{aliases}") 
+    # : ['Total Operating Revenue', 'Revenue', 'Net Sales']
+    row = df_copy.index.intersection(row_aliases)
+    # This is significantly faster than loops
+    #print(f"LOG: Print what is common: {common}") 
+    # : Index(['Total Operating Revenue'], dtype='str', name='English Description')
+    
+    if row.empty or col.empty:
+        raise ValueError(f"Missing metric '{row_metric_key}' (col={col_key}): "
+                        f"no matching row or column found")
+        
+    
+    val = df_copy.loc[row[0], col[0]]
+    val = pd.to_numeric(val, errors='coerce')
+    
     if pd.isna(val) or val == 0:
-        raise ValueError(f"Missing or Zero value for critical metric: {metric_name}")
+        raise ValueError(f"Missing value for metric '{row_metric_key}' (col={col_key})")
+    
     
     return val
+
+    
+# --- Utility ---    
+# def safe_extract(df: pd.DataFrame, metric_name, col_key="actual_amount"):
+#     val = find_value_index(df, metric_name, col_key)
+#     if pd.isna(val) or val == 0:
+#         raise ValueError(f"Missing or Zero value for critical metric: {metric_name}")
+    
+#     return val
 
 
 def validate_math(key, calc, table_number) -> bool:
@@ -186,7 +197,7 @@ def extract_financial_metic(df):
     print(f"Extract_metric: {metrics}")
 
 # Extract all necessary values into a KV pair
-extract_financial_metic(df)
+# extract_financial_metic(df)
 
 
 # --- Metrics ---
@@ -222,6 +233,10 @@ def grossprofit_margin():
     if is_valid:
         print(f"MATCH: Gross profit from raw data is {calc_gp}, this matches the calculated GP percentage {data['gross_profit']}")
         print(f"MATCH: Raw Data Gross profit percentage = {data['gross_profit_percent']}, Calculate GP percentage = {calc_gp_percent} ")
+        return {
+            'gross_profit' : data['gross_profit'],
+            'gross_profit_margin' : data['gross_profit_percent']
+        }
     else:
         print(f"There is a miscalculation on your table")
     
@@ -229,39 +244,48 @@ def grossprofit_margin():
     # Do I return a Tuple {amount , percentage} or just the amoutn or percentage
 
 # 2.b. Operating Profit Margin
-def operating_profit_margin():
+def operating_profit_margin() -> dict:
     
-    # Required Metrics
+    # 1. Required Metrics
     required = ['total_revenue', 'total_opt_costs', 'total_opt_expense', 'opt_income_percent']
     data = {}
     
+    # 2. Loop through required and extract value from DataFrame
     for metric in required:
         if metric == 'opt_income_percent':
             data[metric] = safe_extract(df, 'opt_income', 'actual_percent')
+            data['opt_income'] = safe_extract(df, 'opt_income')
         else:
             data[metric] = safe_extract(df, metric)
         print(f"{metric} = {data[metric]}")
     
-    # Formula: (Revenue - ( Operating Costs + Operatring Expense )) / Revenue
 
-    print(f"Operating Cost = {data['total_opt_costs']}, Operating Expense = {data['total_opt_expense']}")
+    # print(f"Operating Cost = {data['total_opt_costs']}, Operating Expense = {data['total_opt_expense']}")
     
-    opt_income = safe_extract(df,'opt_income')
-    opt_income_percent = safe_extract(df, 'opt_income', 'actual_percent')
-    
+    # 3. Perform calculation
+    # Formula: (Revenue - ( Operating Costs + Operatring Expense )) / Revenue
     calc_opt_income = data['total_revenue'] - ( data['total_opt_costs'] + data['total_opt_expense'] )
     calc_opt_profit_margin = calc_opt_income / data['total_revenue']
-    print(f"Calculated operating profit margin = {calc_opt_profit_margin}")
+    # print(f"Calculated operating profit margin = {calc_opt_profit_margin}")
     
-    is_valid_opt_income = validate_math('opt_income' ,calc_opt_income, opt_income)
-    is_valid_opt_income_percent = validate_math('opt_income_percent', calc_opt_profit_margin, opt_income_percent)
+    # 4. Validate agains table data
+    is_valid_opt_income = validate_math('opt_income' ,calc_opt_income, data['opt_income'])
+    is_valid_opt_income_percent = validate_math('opt_income_percent', calc_opt_profit_margin, data['opt_income_percent'])
     
     if is_valid_opt_income and is_valid_opt_income_percent:
-        print(f"Operating Income = {opt_income}, Operating Income % = {opt_income_percent}")
+        # print(f"Operating Income = {data['opt_income']}, Operating Income % = {data['opt_income_percent']}")
+        return {
+            'operating_income': data['opt_income'],
+            'operating_margin': data['opt_income_percent'],
+            'is_valid': is_valid_opt_income and is_valid_opt_income_percent
+        }
     
 # 2.c. Net Profit Margin
 
 # 2.d. EBITDA
 
-#grossprofit_margin()
-operating_profit_margin()
+gp_margin = grossprofit_margin()
+print(gp_margin['gross_profit'])
+
+opt_profit_margin = operating_profit_margin()
+print(opt_profit_margin['operating_income'])
