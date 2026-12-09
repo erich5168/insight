@@ -152,7 +152,6 @@ def safe_extract(df: pd.DataFrame, row_metric_key: str, col_key = "actual_amount
     if pd.isna(val) or val == 0:
         raise ValueError(f"Missing value for metric '{row_metric_key}' (col={col_key})")
     
-    
     return val
 
     
@@ -209,7 +208,9 @@ def extract_financial_metic(df):
 
 # 2. Profitability & Margin
 
-# 2.a. Grossprofit Margin
+# 2.a. Grossprofit Marginm
+# - [ ] Problem: Gross Profit Margin = Revenu - COGS (cost of goods)
+# COGS does not != Operation Expense
 def grossprofit_margin():
     
     # Required Metrics
@@ -235,9 +236,15 @@ def grossprofit_margin():
         print(f"MATCH: Raw Data Gross profit percentage = {data['gross_profit_percent']}, Calculate GP percentage = {calc_gp_percent} ")
         return {
             'gross_profit' : data['gross_profit'],
-            'gross_profit_margin' : data['gross_profit_percent']
+            'gross_profit_margin' : data['gross_profit_percent'],
+            'is_valid': is_valid
         }
     else:
+        return {
+            'gross_profit' : None,
+            'gross_profit_margin' : None,
+            'is_valid': is_valid
+        }
         print(f"There is a miscalculation on your table")
     
     # == return ==
@@ -279,8 +286,16 @@ def operating_profit_margin() -> dict:
             'operating_margin': data['opt_income_percent'],
             'is_valid': is_valid_opt_income and is_valid_opt_income_percent
         }
+    else:
+        return {
+            'operating_income': None,
+            'operating_margin': None,
+            'is_valid': is_valid_opt_income and is_valid_opt_income_percent
+        }
     
 # 2.c. Net Profit Margin
+
+
 
 # 2.d. EBITDA
 
