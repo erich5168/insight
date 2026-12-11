@@ -204,10 +204,15 @@ def extract_financial_metic(df):
 
 # 2. Profitability & Margin
 
-# 2.a. Grossprofit Marginm
+# 2.a. Grossprofit Margin
 # - [ ] Problem: Gross Profit Margin = Revenu - COGS (cost of goods)
 # COGS does not != Operation Expense
-def grossprofit_margin():
+
+
+
+
+
+def operating_profit_before_opex():
     
     # Required Metrics
     required = ['total_revenue', 'total_opt_costs', 'gross_profit', 'gross_profit_percent']
@@ -247,6 +252,10 @@ def grossprofit_margin():
     # Do I return a Tuple {amount , percentage} or just the amoutn or percentage
 
 # 2.b. Operating Profit Margin
+# Formula : (Gross Profit - Operating Expense) / Revenue
+# Problem: Gross Profit = Revenue - COGS, 
+# but this income statement COGS is combine within Operating costs.
+# - [ ] Estimated COGS: add back "Interest Expense (Bank)"
 def operating_profit_margin() -> dict:
     
     # 1. Required Metrics
