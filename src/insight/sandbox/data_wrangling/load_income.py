@@ -123,17 +123,18 @@ except Exception as e:
 
 # 3. From the clean DF find value
 # (Fast) Find value through Pandas' Set Logic (Vectorized Index Intersection)
+# - [ ] If col_aliases returns nothing use "row_metric_key" to find column value
 def safe_extract(df: pd.DataFrame, row_metric_key: str, col_key = "actual_amount") -> float:
     # print(f"The key: {key}") : total_revenue
     
     df_copy = df.copy()
     
     # Get all Column Names
-    col_aliases = COL_MAP.get(col_key, [])
+    col_aliases = COL_MAP.get(col_key, [col_key])
     col = df_copy.columns.intersection(col_aliases)
     
     # Get all possible Row Names
-    row_aliases = ROW_MAP.get(row_metric_key,[])
+    row_aliases = ROW_MAP.get(row_metric_key,[row_metric_key])
     #print(f"LOG: Print what aliases contain{aliases}") 
     # : ['Total Operating Revenue', 'Revenue', 'Net Sales']
     row = df_copy.index.intersection(row_aliases)
