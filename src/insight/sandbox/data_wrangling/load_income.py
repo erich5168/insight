@@ -150,7 +150,7 @@ def safe_extract(df: pd.DataFrame, row_metric_key: str, col_key = "actual_amount
     val = df_copy.loc[row[0], col[0]]
     val = pd.to_numeric(val, errors='coerce')
     
-    if pd.isna(val) or val == 0:
+    if pd.isna(val):
         raise ValueError(f"Missing value for metric '{row_metric_key}' (col={col_key})")
     
     return val
