@@ -141,12 +141,7 @@ def safe_extract(df: pd.DataFrame, row_metric_key: str, col_key = "actual_amount
     # This is significantly faster than loops
     #print(f"LOG: Print what is common: {common}") 
     # : Index(['Total Operating Revenue'], dtype='str', name='English Description')
-    
-    if row.empty or col.empty:
-        raise ValueError(f"Missing metric '{row_metric_key}' (col={col_key}): "
-                        f"no matching row or column found")
         
-    
     val = df_copy.loc[row[0], col[0]]
     val = pd.to_numeric(val, errors='coerce')
     
