@@ -24,8 +24,6 @@ METRIC_MAP = {
         'net_income' : ['Net Income', 'Pre-tax Profit (Loss)']
     }
 
-
-
 #-- Business Logic --#
 
 # 2. Sanitization layer (Vectorization) - Making sure data is clean when imported. 
@@ -67,64 +65,6 @@ def load_income_statement(file_name) -> pd.DataFrame:
     
     return df
 
-# 3. From the clean DF find value
-# (Slow) Find value looping column name
-def find_value(df, key) -> float:
-    # Each name in METRIC_MAP under this `key`
-    for name in METRIC_MAP[key]:
-        # If name is in column
-        if name in df.index:
-            # Return value as float
-            return float(df.loc[name, "Actual Amount"])
-    
-    # Else
-    print(f"Table does not contain the name in {key}")
-    return 0.0
-
-# 3. From the clean DF find value
-# (Fast) Find value through Pandas' Set Logic (Vectorized Index Intersection)
-def find_value_index(df: pd.DataFrame, key: str) -> float:
-    # print(f"The key: {key}") : total_revenue
-    
-    df_copy = df.copy()
-    
-    aliases = METRIC_MAP.get(key,[])
-    #print(f"LOG: Print what aliases contain{aliases}") 
-    # : ['Total Operating Revenue', 'Revenue', 'Net Sales']
-    
-    common = df_copy.index.intersection(aliases)
-    # This is significantly faster than loops
-    #print(f"LOG: Print what is common: {common}") 
-    # : Index(['Total Operating Revenue'], dtype='str', name='English Description')
-    
-    if not common.empty:
-        return float(df_copy.loc[common[0], "Actual Amount"])
-    
-    print(f"Table does not contain the name in {key}")
-    return 0.0
-
-
-# A. Init global variable
-metrics = {}
-# A.1 Load value into `metrics` global variable
-def extract_financial_metic(df):
-    
-    # 1. Converty the entire column to numeric
-    #df["Actual Amount"] = pd.to_numeric(df["Actual Amount"], errors='coerce')
-    
-    # 2. Extract & simple math
-    metrics['total_revenue'] = find_value_index(df, 'total_revenue')
-    metrics['total_opt_cost'] = find_value_index(df, 'total_opt_cost')
-    metrics['gross_porofit'] = find_value_index(df, 'gross_profit')
-    metrics['total_opt_expense'] = find_value_index(df, 'total_opt_exp')
-    metrics['opt_income'] = metrics['gross_porofit'] - metrics['total_opt_expense']
-    metrics['net_income'] = find_value_index(df, 'net_income')
-    metrics['net_profit_margin'] = metrics['net_income'] / metrics['total_revenue']
-    
-    # metrics = {k: float(v) for k, v in metrics.items()}
-    print(f"Extract_metric: {metrics}")
-
-
 
 
 
@@ -140,5 +80,5 @@ try:
 except Exception as e:
     print(e)
     
-extract_financial_metic(df)
+
 
