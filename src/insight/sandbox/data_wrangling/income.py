@@ -33,6 +33,9 @@ COL_MAP = {
     'budget_percent': ['% (Budget)']
 }
 
+def normalize_label(s) -> str:
+    return 'something here'
+
 #-- Business Logic --#
 
 # 2. Sanitization layer (Vectorization) - Making sure data is clean when imported. 
@@ -125,7 +128,7 @@ except Exception as e:
 # (Fast) Find value through Pandas' Set Logic (Vectorized Index Intersection)
 # - [ ] If col_aliases returns nothing use "row_metric_key" to find column value
 def safe_extract(df: pd.DataFrame, row_metric_key: str, col_key = "actual_amount") -> float:
-    # print(f"The key: {key}") : total_revenue
+    print(f"The key: {row_metric_key}")
     
     df_copy = df.copy()
     
@@ -134,12 +137,12 @@ def safe_extract(df: pd.DataFrame, row_metric_key: str, col_key = "actual_amount
     col = df_copy.columns.intersection(col_aliases)
     
     # Get all possible Row Names
-    row_aliases = ROW_MAP.get(row_metric_key,[row_metric_key])
-    #print(f"LOG: Print what aliases contain{aliases}") 
+    row_aliases = ROW_MAP.get(row_metric_key, [row_metric_key])
+    # print(f"LOG: Print what aliases contain{row_aliases}") 
     # : ['Total Operating Revenue', 'Revenue', 'Net Sales']
     row = df_copy.index.intersection(row_aliases)
     # This is significantly faster than loops
-    #print(f"LOG: Print what is common: {common}") 
+    print(f"LOG: Print what is common: {row}") 
     # : Index(['Total Operating Revenue'], dtype='str', name='English Description')
         
     val = df_copy.loc[row[0], col[0]]
@@ -209,7 +212,21 @@ def extract_financial_metic(df):
 # COGS does not != Operation Expense
 
 
-
+# Why estimated. Some Income Statement combine COGS into operating costs.
+# Which makes inaccurate or uncompariable.
+# Created "estimated" to make subsequent method call able.
+# Expected:
+# gross profit = 17695795
+# gross margin = 23.9%
+def estimated_gross_profit():
+    required = ['total_revenue', 'total_opt_costs', 'Interest Expense (Bank)']
+    data = { metric: safe_extract(df, metric) for metric in required }
+    
+    print(f"data = {data}")
+    
+    # estimated_cogs = data['total_opt_costs'] - data['Interest Expense (Bank)']
+    # print(f"Estimated COGS = {estimated_cogs}")
+    
 
 
 def operating_profit_before_opex():
@@ -269,7 +286,7 @@ def operating_profit_margin() -> dict:
             data['opt_income'] = safe_extract(df, 'opt_income')
         else:
             data[metric] = safe_extract(df, metric)
-        print(f"{metric} = {data[metric]}")
+        # print(f"{metric} = {data[metric]}")
     
 
     # print(f"Operating Cost = {data['total_opt_costs']}, Operating Expense = {data['total_opt_expense']}")
@@ -304,8 +321,10 @@ def operating_profit_margin() -> dict:
 
 # 2.d. EBITDA
 
-gp_margin = grossprofit_margin()
-print(gp_margin['gross_profit'])
+# opt_margin = operating_profit_before_opex()
+# print(f"Operating Margin = {opt_margin}")
 
-opt_profit_margin = operating_profit_margin()
-print(opt_profit_margin['operating_income'])
+# opt_profit_margin = operating_profit_margin()
+# print(f"Opertaing Profit Margin = {opt_profit_margin}")
+
+estimated_gross_profit()
